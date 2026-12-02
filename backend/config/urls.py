@@ -1,10 +1,19 @@
 from django.contrib import admin
 from django.urls import path
 from payments import views
+from payments.finality import PaymentFinality
+from payments import nfc
 from payments.export import ExportTransactions
 from payments.ledger import Balance, Transactions
 from payments.docs import documentation_home  # Registers endpoint schema annotations.
 urlpatterns = [
+    path("api/v1/payment-requests/<uuid:pk>/finality/", PaymentFinality.as_view()),
+
+    path("api/v1/cards/", nfc.Cards.as_view()),
+    path("api/v1/cards/resolve/", nfc.CardResolve.as_view()),
+    path("api/v1/cards/verify-pin/", nfc.CardVerifyPin.as_view()),
+    path("api/v1/cards/<uuid:pk>/activate/", nfc.CardActivate.as_view()),
+    path("api/v1/cards/<uuid:pk>/revoke/", nfc.CardRevoke.as_view()),
     path("admin/", admin.site.urls),
     path("api/v1/balance/", Balance.as_view()),
     path("api/v1/transactions/", Transactions.as_view()),

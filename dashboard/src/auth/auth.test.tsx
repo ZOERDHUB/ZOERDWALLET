@@ -99,37 +99,37 @@ describe("authentication routes", () => {
       </AuthProvider>,
     );
 
-    await user.type(await screen.findByRole("textbox", { name: /email/i }), "merchant@example.com");
-    await user.type(screen.getByLabelText(/^password$/i), "strong-password-482");
+    await user.type(screen.getByLabelText("Merchant login secret"), "strong-password-482");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     expect(await screen.findByText("Destination: /private?tab=receipts#latest")).toBeVisible();
   });
 
-  it("registers with the API and starts a dashboard session", async () => {
+  it("registers and requires saving the issued login secret", async () => {
     const user = userEvent.setup();
     server.use(
       http.post(`${API_ORIGIN}/api/v1/auth/register/`, async ({ request }) => {
-        expect(await request.json()).toEqual({
-          email: "merchant@example.com",
-          password: "strong-password-482",
-        });
-        return HttpResponse.json(
-          { token: "zpay_registered", expires_in: 43_200 },
-          { status: 201 },
-        );
+        expect(await request.json()).toEqual({});
+        return HttpResponse.json({
+          token: "zpay_registered",
+          login_key: "zpay_one_time_issued_secret",
+          expires_in: 43_200,
+        }, { status: 201 });
       }),
     );
+
     renderAt("/register");
-
-    const email = screen.getByRole("textbox", { name: /email/i });
-    const password = screen.getByLabelText(/^password$/i);
-    expect(email).toHaveAttribute("autocomplete", "email");
-    expect(password).toHaveAttribute("autocomplete", "new-password");
-
-    await user.type(email, "merchant@example.com");
-    await user.type(password, "strong-password-482");
     await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByRole("heading", { name: /save your login secret/i })).toBeVisible();
+    expect(screen.getByLabelText("One-time login secret")).toHaveValue("zpay_one_time_issued_secret");
+    expect(session.getToken()).toBeNull();
+
+    const continueButton = screen.getByRole("button", { name: /continue to dashboard/i });
+    expect(continueButton).toBeDisabled();
+
+    await user.click(screen.getByRole("checkbox", { name: /securely saved/i }));
+    await user.click(continueButton);
 
     expect(await screen.findByRole("heading", { name: /overview/i })).toBeVisible();
     expect(session.getToken()).toBe("zpay_registered");
@@ -144,13 +144,10 @@ describe("authentication routes", () => {
     );
     renderAt("/login");
 
-    const email = screen.getByRole("textbox", { name: /email/i });
-    const password = screen.getByLabelText(/^password$/i);
-    expect(email).toHaveAttribute("autocomplete", "email");
-    expect(password).toHaveAttribute("autocomplete", "current-password");
+    const loginSecret = screen.getByLabelText("Merchant login secret");
+    expect(loginSecret).toHaveAttribute("autocomplete", "off");
 
-    await user.type(email, "merchant@example.com");
-    await user.type(password, "wrong-password");
+    await user.type(loginSecret, "wrong-login-secret");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid credentials.");
@@ -171,8 +168,7 @@ describe("authentication routes", () => {
     );
     renderAt("/login");
 
-    await user.type(screen.getByRole("textbox", { name: /email/i }), "merchant@example.com");
-    await user.type(screen.getByLabelText(/^password$/i), "strong-password-482");
+    await user.type(screen.getByLabelText("Merchant login secret"), "strong-password-482");
     const submit = screen.getByRole("button", { name: /sign in/i });
     await user.click(submit);
 
@@ -181,26 +177,22 @@ describe("authentication routes", () => {
     expect(await screen.findByRole("heading", { name: /overview/i })).toBeVisible();
   });
 
-  it("associates API validation messages with their fields", async () => {
+  it("shows registration failures without creating a session", async () => {
     const user = userEvent.setup();
     server.use(
       http.post(`${API_ORIGIN}/api/v1/auth/register/`, () =>
         HttpResponse.json(
-          { email: ["Account cannot be created with this email."] },
+          { detail: "Unable to create account." },
           { status: 400 },
         ),
       ),
     );
-    renderAt("/register");
 
-    const email = screen.getByRole("textbox", { name: /email/i });
-    await user.type(email, "merchant@example.com");
-    await user.type(screen.getByLabelText(/^password$/i), "strong-password-482");
+    renderAt("/register");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
-    await waitFor(() =>
-      expect(email).toHaveAccessibleDescription("Account cannot be created with this email."),
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to create account.");
+    expect(session.getToken()).toBeNull();
   });
 
   it.each(["/login", "/register"])(
@@ -297,8 +289,7 @@ describe("authentication routes", () => {
     await user.click(screen.getByRole("button", { name: /log out/i }));
     expect(await screen.findByRole("heading", { name: /sign in/i })).toBeVisible();
 
-    await user.type(screen.getByRole("textbox", { name: /email/i }), "merchant-b@example.com");
-    await user.type(screen.getByLabelText(/^password$/i), "strong-password-482");
+    await user.type(screen.getByLabelText("Merchant login secret"), "strong-password-482");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
     await merchantBRequest;
 
@@ -348,13 +339,12 @@ describe("authentication routes", () => {
     );
     renderAt("/login");
 
-    await user.type(screen.getByRole("textbox", { name: /email/i }), "old@example.com");
-    await user.type(screen.getByLabelText(/^password$/i), "strong-password-482");
+    await user.type(screen.getByLabelText("Merchant login secret"), "strong-password-482");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
     await waitFor(() => expect(requestSignal).toBeDefined());
 
     await user.click(screen.getByRole("link", { name: /create an account/i }));
-    expect(await screen.findByRole("heading", { name: /create account/i })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: /create your account/i })).toBeVisible();
 
     try {
       await waitFor(() => expect(requestSignal?.aborted).toBe(true));

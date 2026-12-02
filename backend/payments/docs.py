@@ -71,3 +71,334 @@ views.Sends = extend_schema_view(
     get=extend_schema(tags=["Sends"], summary="List outgoing transfers", description="Paginated outgoing transfers belonging to the authenticated account.", responses={200: SendOutput(many=True), **AUTH_ERRORS}, examples=[example("Outgoing transfer", SEND, response_only=True)]),
     post=extend_schema(tags=["Sends"], summary="Send or retry a Zcash transfer", description="Use the same Idempotency-Key and payload when retrying.", request=SendInput, parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)], responses={201: SendOutput, 200: SendOutput, 400: BAD_INPUT, 409: error("Idempotency-Key already used with a different payload."), 503: error("Wallet service unavailable. Retry with the same Idempotency-Key."), **AUTH_ERRORS}, examples=[example("Outgoing transfer", SEND, response_only=True), example("Transfer request", {"recipient_address": "u1EXAMPLE_RECIPIENT", "amount_zatoshis": "100000", "memo": "Example payment"}, request_only=True)])
 )(views.Sends)
+
+
+# NFC_AND_FINALITY_OPENAPI_CONTRACT_V1
+# Documentation only: no changes to permissions or payment processing.
+from drf_spectacular.types import OpenApiTypes
+from . import nfc, finality
+from .export import ExportTransactions
+
+
+def card_fields():
+    return {
+        "id": serializers.UUIDField(),
+        "alias": serializers.CharField(),
+        "status": serializers.CharField(
+            help_text="NFC card status: pending, active, or revoked."
+        ),
+        "created_at": serializers.DateTimeField(),
+        "activated_at": serializers.DateTimeField(allow_null=True),
+        "revoked_at": serializers.DateTimeField(allow_null=True),
+        "pin_configured": serializers.BooleanField(),
+        "payments_enabled": serializers.BooleanField(),
+    }
+
+
+CARD_OUTPUT = inline_serializer(
+    name="NfcCardPublic",
+    fields=card_fields(),
+)
+
+CARD_CREATED = inline_serializer(
+    name="NfcCardProvisioned",
+    fields={
+        **card_fields(),
+        "provisioning_reference": serializers.CharField(),
+    },
+)
+
+CARD_CREATE_INPUT = inline_serializer(
+    name="NfcCardCreateInput",
+    fields={
+        "alias": serializers.CharField(max_length=80),
+        "login_key": serializers.CharField(write_only=True),
+    },
+)
+
+CARD_ACTIVATE_INPUT = inline_serializer(
+    name="NfcCardActivateInput",
+    fields={
+        "login_key": serializers.CharField(write_only=True),
+        "provisioning_reference": serializers.CharField(write_only=True),
+        "pin": serializers.RegexField(
+            regex=r"^[0-9]{6,12}$",
+            write_only=True,
+        ),
+    },
+)
+
+CARD_REVOKE_INPUT = inline_serializer(
+    name="NfcCardRevokeInput",
+    fields={
+        "login_key": serializers.CharField(write_only=True),
+    },
+)
+
+CARD_RESOLVE_INPUT = inline_serializer(
+    name="NfcCardResolveInput",
+    fields={
+        "card_reference": serializers.CharField(write_only=True),
+    },
+)
+
+CARD_PIN_INPUT = inline_serializer(
+    name="NfcCardPinVerificationInput",
+    fields={
+        "card_reference": serializers.CharField(write_only=True),
+        "pin": serializers.CharField(write_only=True),
+    },
+)
+
+CARD_IDENTIFIED = inline_serializer(
+    name="NfcCardIdentified",
+    fields={
+        "card_id": serializers.UUIDField(),
+        "alias": serializers.CharField(),
+        "identified": serializers.BooleanField(),
+        "payments_enabled": serializers.BooleanField(),
+    },
+)
+
+CARD_PIN_RESULT = inline_serializer(
+    name="NfcCardPinVerificationResult",
+    fields={
+        "pin_verified": serializers.BooleanField(),
+        "payments_enabled": serializers.BooleanField(),
+    },
+)
+
+CARD_EXAMPLE = {
+    "id": "0787e217-5be4-4258-a9d1-ca991c2558c4",
+    "alias": "Example card",
+    "status": "active",
+    "created_at": "2026-12-02T12:00:00Z",
+    "activated_at": "2026-12-02T12:01:00Z",
+    "revoked_at": None,
+    "pin_configured": True,
+    "payments_enabled": False,
+}
+
+nfc.Cards = extend_schema_view(
+    get=extend_schema(
+        tags=["NFC cards"],
+        summary="List merchant NFC cards",
+        description="List cards belonging to the authenticated merchant.",
+        responses={200: serializers.ListSerializer(child=CARD_OUTPUT)},
+        examples=[
+            example("Merchant cards", [CARD_EXAMPLE], response_only=True)
+        ],
+    ),
+    post=extend_schema(
+        tags=["NFC cards"],
+        summary="Provision a new NFC card",
+        description=(
+            "Requires the merchant login secret. Returns a provisioning "
+            "reference to be used during activation. Card payments remain disabled."
+        ),
+        request=CARD_CREATE_INPUT,
+        responses={
+            201: CARD_CREATED,
+            400: error("Invalid card alias."),
+            403: error("Merchant login secret required."),
+            503: error("Card provisioning unavailable."),
+        },
+        examples=[
+            example(
+                "Provisioned card",
+                {
+                    **CARD_EXAMPLE,
+                    "status": "pending",
+                    "activated_at": None,
+                    "pin_configured": False,
+                    "provisioning_reference": "EXAMPLE_NOT_A_REAL_REFERENCE",
+                },
+                response_only=True,
+            )
+        ],
+    ),
+)(nfc.Cards)
+
+nfc.CardActivate = extend_schema_view(
+    post=extend_schema(
+        tags=["NFC cards"],
+        summary="Activate a provisioned NFC card",
+        description=(
+            "Requires the merchant login secret, provisioning reference, "
+            "and a 6–12 digit PIN. Does not enable card payments."
+        ),
+        request=CARD_ACTIVATE_INPUT,
+        responses={
+            200: CARD_OUTPUT,
+            400: error("Invalid activation input."),
+            403: error("Invalid merchant login secret."),
+            404: error("Card not found."),
+            409: error("Card cannot be activated."),
+        },
+        examples=[
+            example("Activated card", CARD_EXAMPLE, response_only=True)
+        ],
+    )
+)(nfc.CardActivate)
+
+nfc.CardRevoke = extend_schema_view(
+    post=extend_schema(
+        tags=["NFC cards"],
+        summary="Revoke an NFC card",
+        description="Requires merchant login-secret verification.",
+        request=CARD_REVOKE_INPUT,
+        responses={
+            200: CARD_OUTPUT,
+            403: error("Invalid merchant login secret."),
+            404: error("Card not found."),
+        },
+        examples=[
+            example(
+                "Revoked card",
+                {
+                    **CARD_EXAMPLE,
+                    "status": "revoked",
+                    "revoked_at": "2026-12-02T12:05:00Z",
+                },
+                response_only=True,
+            )
+        ],
+    )
+)(nfc.CardRevoke)
+
+nfc.CardResolve = extend_schema_view(
+    post=extend_schema(
+        tags=["NFC cards"],
+        summary="Identify an active NFC card",
+        description=(
+            "Server-side merchant API key required. "
+            "Identification does not authorize a payment."
+        ),
+        request=CARD_RESOLVE_INPUT,
+        responses={
+            200: CARD_IDENTIFIED,
+            400: error("Invalid card reference."),
+            403: error("Merchant API key required."),
+            404: error("Card not found."),
+        },
+        examples=[
+            example(
+                "Identified card",
+                {
+                    "card_id": CARD_EXAMPLE["id"],
+                    "alias": "Example card",
+                    "identified": True,
+                    "payments_enabled": False,
+                },
+                response_only=True,
+            )
+        ],
+    )
+)(nfc.CardResolve)
+
+nfc.CardVerifyPin = extend_schema_view(
+    post=extend_schema(
+        tags=["NFC cards"],
+        summary="Verify an NFC card PIN",
+        description=(
+            "Server-side merchant API key required. "
+            "PIN verification does not authorize or execute a payment."
+        ),
+        request=CARD_PIN_INPUT,
+        responses={
+            200: CARD_PIN_RESULT,
+            403: error("Card identification or PIN verification failed."),
+            429: error("Card PIN temporarily locked."),
+        },
+        examples=[
+            example(
+                "PIN verified",
+                {"pin_verified": True, "payments_enabled": False},
+                response_only=True,
+            )
+        ],
+    )
+)(nfc.CardVerifyPin)
+
+PAYMENT_FINALITY_OUTPUT = inline_serializer(
+    name="PaymentFinalityEvidence",
+    fields={
+        "id": serializers.UUIDField(),
+        "address": serializers.CharField(allow_null=True),
+        "expected_zatoshis": serializers.CharField(),
+        "received_zatoshis": serializers.CharField(allow_null=True),
+        "chain_height": serializers.IntegerField(allow_null=True),
+        "synced_at": serializers.DateTimeField(allow_null=True),
+        "fresh": serializers.BooleanField(),
+        "source": serializers.CharField(),
+        "network": serializers.CharField(),
+        "settlement_enabled": serializers.BooleanField(),
+        "outputs": serializers.ListField(
+            child=serializers.DictField()
+        ),
+    },
+)
+
+finality.PaymentFinality = extend_schema_view(
+    get=extend_schema(
+        tags=["Payment requests"],
+        summary="Inspect payment finality evidence",
+        description=(
+            "Returns wallet-scan evidence for the authenticated merchant. "
+            "Unfresh observations can contain null values. "
+            "This endpoint does not enable settlement."
+        ),
+        responses={
+            200: PAYMENT_FINALITY_OUTPUT,
+            404: error("Payment request not found."),
+        },
+        examples=[
+            example(
+                "Awaiting fresh wallet scan",
+                {
+                    "id": CARD_EXAMPLE["id"],
+                    "address": None,
+                    "expected_zatoshis": "100000",
+                    "received_zatoshis": None,
+                    "chain_height": None,
+                    "synced_at": None,
+                    "fresh": False,
+                    "source": "wallet_scan",
+                    "network": "main",
+                    "settlement_enabled": False,
+                    "outputs": [],
+                },
+                response_only=True,
+            )
+        ],
+    )
+)(finality.PaymentFinality)
+
+ExportTransactions = extend_schema_view(
+    get=extend_schema(
+        tags=["Transactions"],
+        summary="Export merchant transactions as CSV",
+        description=(
+            "Download a merchant-scoped, streaming CSV export. "
+            "Both start and end are UTC dates in YYYY-MM-DD format. "
+            "The range must not exceed 366 days."
+        ),
+        parameters=[
+            OpenApiParameter(
+                "start", OpenApiTypes.DATE,
+                OpenApiParameter.QUERY, required=True
+            ),
+            OpenApiParameter(
+                "end", OpenApiTypes.DATE,
+                OpenApiParameter.QUERY, required=True
+            ),
+        ],
+        responses={
+            (200, "text/csv"): OpenApiResponse(
+                response=OpenApiTypes.BINARY,
+                description="UTF-8 CSV attachment.",
+            ),
+            400: error("Invalid export date range."),
+        },
+    )
+)(ExportTransactions)

@@ -470,6 +470,7 @@ class PaymentDetail(generics.RetrieveAPIView):
 
 
 class Sends(generics.ListCreateAPIView):
+    permission_classes = [DashboardOnly]
     serializer_class = SendOutput
 
     @extend_schema(

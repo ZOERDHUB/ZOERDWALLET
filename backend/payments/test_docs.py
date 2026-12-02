@@ -13,7 +13,27 @@ class DocumentationTests(TestCase):
         schema = response.json()
         paths = schema["paths"]
         # Includes the transaction export endpoint in the documented API.
-        self.assertEqual(sum(len([m for m in item if m in ("get", "post", "delete")]) for item in paths.values()), 23)
+        operations = {
+            (path, method)
+            for path, item in paths.items()
+            for method in item
+            if method in ("get", "post", "delete")
+        }
+        self.assertEqual(len(operations), 30)
+
+        new_operations = {
+            ("/api/v1/cards/", "get"),
+            ("/api/v1/cards/", "post"),
+            ("/api/v1/cards/resolve/", "post"),
+            ("/api/v1/cards/verify-pin/", "post"),
+            ("/api/v1/cards/{id}/activate/", "post"),
+            ("/api/v1/cards/{id}/revoke/", "post"),
+            ("/api/v1/payment-requests/{id}/finality/", "get"),
+        }
+        self.assertTrue(
+            new_operations.issubset(operations),
+            f"Missing API operations: {new_operations - operations}",
+        )
         self.assertIn("/api/v1/transactions/export/", paths)
         self.assertNotIn("/", paths)
         post = paths["/api/v1/payment-requests/"]["post"]

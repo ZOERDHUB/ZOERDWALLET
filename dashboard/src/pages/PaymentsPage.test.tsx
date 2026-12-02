@@ -407,8 +407,10 @@ describe("payments page", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeVisible();
     await waitFor(() => expect(requestSignal?.aborted).toBe(true));
 
-    await user.type(screen.getByRole("textbox", { name: "Email" }), "merchant-b@example.com");
-    await user.type(screen.getByLabelText("Password"), "strong-password-482");
+    await user.type(
+      screen.getByLabelText("Merchant login secret"),
+      "zpay_merchant_b_login_secret",
+    );
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeVisible();
     await user.click(screen.getByRole("link", { name: "Payments" }));

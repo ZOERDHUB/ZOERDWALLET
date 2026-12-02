@@ -114,3 +114,17 @@ class SendRequest(models.Model):
                 name="valid_send_amount",
             ),
         ]
+
+class NfcCard(models.Model):
+    """A card identifies an account; tapping it never authorizes a payment."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    alias = models.CharField(max_length=80)
+    fingerprint = models.CharField(max_length=64, unique=True)
+    pin_hash = models.CharField(max_length=256, blank=True, default="")
+    failed_pin_attempts = models.PositiveSmallIntegerField(default=0)
+    pin_locked_until = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=[("pending", "Pending"), ("active", "Active"), ("revoked", "Revoked")], default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
