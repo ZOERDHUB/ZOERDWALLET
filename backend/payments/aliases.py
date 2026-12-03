@@ -183,7 +183,7 @@ class AliasPayment(APIView):
         raw_id = request.headers.get("Idempotency-Key", "")
         if not re.fullmatch(r"[A-Za-z0-9_.:-]{8,128}", raw_id):
             return Response({"detail": "A unique Idempotency-Key is required."}, status=400)
-        key = "alias:" + hashlib.sha256(f"{request.user.pk}:{raw_id}".encode()).hexdigest()
+        key = "alias:" + hashlib.sha256(f"{request.user.pk}:{alias.owner_id}:{raw_id}".encode()).hexdigest()
         amount = int(raw_amount)
         payment, created = PaymentRequest.objects.get_or_create(
             owner=alias.owner, idempotency_key=key,
