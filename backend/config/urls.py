@@ -2,11 +2,15 @@ from django.contrib import admin
 from django.urls import path
 from payments import views
 from payments.finality import PaymentFinality
-from payments import nfc
+from payments import nfc, aliases
 from payments.export import ExportTransactions
 from payments.ledger import Balance, Transactions
 from payments.docs import documentation_home  # Registers endpoint schema annotations.
 urlpatterns = [
+    path("api/v1/aliases/", aliases.AliasList.as_view()),
+    path("api/v1/aliases/resolve/", aliases.AliasResolve.as_view()),
+    path("api/v1/recurring-payments/", aliases.RecurringList.as_view()),
+    path("api/v1/recurring-payments/<uuid:pk>/", aliases.RecurringDetail.as_view()),
     path("api/v1/payment-requests/<uuid:pk>/finality/", PaymentFinality.as_view()),
 
     path("api/v1/cards/", nfc.Cards.as_view()),
