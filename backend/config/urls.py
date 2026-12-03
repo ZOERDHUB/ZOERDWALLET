@@ -11,6 +11,7 @@ urlpatterns = [
     path("api/v1/auth/recover-with-phrase/", recovery_phrase.RecoverWithPhrase.as_view()),
     path("api/v1/aliases/", aliases.AliasList.as_view()),
     path("api/v1/aliases/resolve/", aliases.AliasResolve.as_view()),
+    path("api/v1/aliases/pay/", aliases.AliasPayment.as_view()),
     path("api/v1/recurring-payments/", aliases.RecurringList.as_view()),
     path("api/v1/recurring-payments/<uuid:pk>/", aliases.RecurringDetail.as_view()),
     path("api/v1/payment-requests/<uuid:pk>/finality/", PaymentFinality.as_view()),
