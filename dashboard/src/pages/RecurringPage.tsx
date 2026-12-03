@@ -118,7 +118,8 @@ export function RecurringPage() {
         </select>
         <label htmlFor="rec-next">Next due date and time (your local time)</label>
         <input id="rec-next" type="datetime-local" required value={form.next_run_at} onChange={e => setForm({...form, next_run_at: e.target.value})}/>
-        <label><input type="checkbox" checked={form.enabled} onChange={e => setForm({...form, enabled: e.target.checked})}/> Enabled</label>
+        <label className="recurring-enabled-toggle" htmlFor="recurring-enabled"><input id="recurring-enabled" type="checkbox" checked={form.enabled} onChange={e => setForm({...form, enabled: e.target.checked})}/> <span>Enable this schedule</span></label>
+        <p className="field-hint">When enabled, this schedule stays active for your reminders and payment preparation. Sending ZEC always requires your approval.</p>
         <button disabled={pending} type="submit">{editing ? "Save changes" : "Save schedule"}</button>
         {editing && <button type="button" onClick={() => { setEditing(null); setForm(empty); }}>Cancel editing</button>}
       </form>
