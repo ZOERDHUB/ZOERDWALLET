@@ -5,7 +5,7 @@ class Migration(migrations.Migration):
     operations = [
         migrations.AlterField(
             model_name="credential", name="kind",
-            field=models.CharField(max_length=12, choices=[
+            field=models.CharField(max_length=24, choices=[
                 ("session", "Session"), ("api", "API"), ("login", "Login secret"),
                 ("verified", "Verified recovery email"),
                 ("recovery_phrase", "Account recovery phrase"),
