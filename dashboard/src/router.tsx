@@ -12,6 +12,7 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { AccountAccessPage } from "./pages/AccountAccessPage";
 import { SendPage } from "./pages/SendPage";
 import { RecurringPage } from "./pages/RecurringPage";
+import { AliasTransferPage } from "./pages/AliasTransferPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { CardsPage } from "./pages/CardsPage";
 import { PhraseRecoveryPage } from "./pages/PhraseRecoveryPage";
@@ -49,6 +50,7 @@ export const appRoutes: RouteObject[] = [
           { path: "/transactions", element: <TransactionsPage /> },
           { path: "/send", element: <SendPage /> },
           { path: "/recurring", element: <RecurringPage /> },
+          { path: "/send-alias", element: <AliasTransferPage /> },
           { path: "/api-keys", element: <ApiKeysPage /> },
           { path: "/recovery-settings", element: <SettingsPage /> },
           { path: "/cards", element: <CardsPage /> },
