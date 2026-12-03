@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/client";
 
 type Alias = { id: string; handle: string };
@@ -16,6 +17,7 @@ const fmt = (v: string) => (Number(v) / 100_000_000).toLocaleString(undefined, {
 const message = (error: unknown) => error instanceof Error ? error.message : "The operation failed.";
 
 export function RecurringPage() {
+  const navigate = useNavigate();
   const [aliases, setAliases] = useState<Alias[]>([]);
   const [items, setItems] = useState<Schedule[]>([]);
   const [alias, setAlias] = useState("");
@@ -51,6 +53,21 @@ export function RecurringPage() {
       setForm(empty); setEditing(null); await refresh();
       setNotice("Schedule saved. Payments require your approval; no ZEC was sent.");
     } catch(e) { setError(message(e)); } finally { setPending(false); }
+  }
+  async function preparePayment(item: Schedule) {
+    if (!window.confirm(`Prepare a fresh 30-minute ZEC receiving address for @${item.recipient_alias}? You will review and approve the transfer separately.`)) return;
+    setPending(true); setError(""); setNotice("");
+    try {
+      const key = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : undefined;
+      if (!key) throw new Error("Secure request IDs are unavailable in this browser.");
+      const response = await apiRequest<{address: string; amount_zatoshis: string}>("/api/v1/aliases/pay/", {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+        body: JSON.stringify({ recipient_alias: item.recipient_alias, amount_zatoshis: item.amount_zatoshis }),
+      });
+      if (!response?.address) throw new Error("Unable to allocate a receiving address.");
+      navigate(`/send?recipient=${encodeURIComponent(response.address)}&zats=${encodeURIComponent(response.amount_zatoshis)}`);
+    } catch (e) { setError(message(e)); } finally { setPending(false); }
   }
   async function change(item: Schedule, enabled?: boolean, remove = false) {
     setPending(true); setError(""); setNotice("");
@@ -115,6 +132,7 @@ export function RecurringPage() {
         <p>Next due: {new Date(item.next_run_at).toLocaleString()} · {item.enabled ? "Enabled" : "Paused"}</p>
         <p>Approval required before sending.</p>
         <div className="send-actions">
+          <button disabled={pending} type="button" onClick={() => void preparePayment(item)}>Prepare payment</button>
           <button disabled={pending} type="button" onClick={() => edit(item)}>Edit</button>
           <button disabled={pending} type="button" onClick={() => void change(item, !item.enabled)}>{item.enabled ? "Pause" : "Resume"}</button>
           <button disabled={pending} type="button" onClick={() => { if (window.confirm("Delete this schedule?")) void change(item, undefined, true); }}>Delete</button>
