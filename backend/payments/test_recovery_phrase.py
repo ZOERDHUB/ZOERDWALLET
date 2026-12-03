@@ -1,6 +1,8 @@
+from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
+from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Credential
 
@@ -8,6 +10,9 @@ from .models import Credential
 @override_settings(SECURE_SSL_REDIRECT=False)
 class RecoveryPhraseTests(APITestCase):
     def setUp(self):
+        throttle_patch = patch.object(ScopedRateThrottle, 'THROTTLE_RATES', {**ScopedRateThrottle.THROTTLE_RATES, 'auth': '10000/min'})
+        throttle_patch.start()
+        self.addCleanup(throttle_patch.stop)
         self.user = get_user_model().objects.create_user(username="phrase-user")
         _, self.session = Credential.issue(self.user, "dashboard", "session")
         _, self.login_key = Credential.issue(self.user, "login", "login")
