@@ -1331,3 +1331,26 @@ h2 {
   color: #f5dfa5;
   font-weight: 700;
 }
+
+/* Keep the recurring enabled control compact and aligned with its label.
+   Override generic input width/min-height rules. */
+.payment-form .recurring-enabled-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.payment-form .recurring-enabled-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 18px;
+  accent-color: #d4af37;
+  cursor: pointer;
+}
