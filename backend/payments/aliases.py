@@ -4,6 +4,7 @@ Nothing here allocates payment addresses, reads another user's balance, or autho
 an unattended ZEC send. Actual payment approval uses the existing send workflow.
 """
 import re
+import hashlib
 from datetime import timedelta
 from calendar import monthrange
 
@@ -15,7 +16,8 @@ from rest_framework.views import APIView
 from rest_framework.throttling import ScopedRateThrottle
 
 from .auth import DashboardOnly
-from .models import WalletAlias, RecurringPayment
+from .models import WalletAlias, RecurringPayment, PaymentRequest
+from .provider import allocate_address, WalletUnavailable
 
 HANDLE = re.compile(r"^[a-z][a-z0-9_]{2,31}$")
 FREQUENCIES = {"daily", "weekly", "monthly"}
@@ -155,3 +157,62 @@ class RecurringDetail(APIView):
             return Response({"detail": "Schedule not found."}, status=404)
         item.delete()
         return Response(status=204)
+
+
+class AliasPayment(APIView):
+    """Create a fresh, 30-minute request owned by the alias recipient.
+
+    The sender must still use the normal explicitly confirmed send flow.
+    A public alias never maps to a permanent deposit address.
+    """
+    permission_classes = [DashboardOnly]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        handle = normalize_handle(request.data.get("recipient_alias"))
+        alias = WalletAlias.objects.select_related("owner").filter(handle=handle).first() if handle else None
+        if alias is None:
+            return Response({"detail": "Recipient alias not found."}, status=404)
+        if alias.owner_id == request.user.pk:
+            return Response({"detail": "Use an alias belonging to another account."}, status=400)
+        raw_amount = request.data.get("amount_zatoshis")
+        if not isinstance(raw_amount, str) or not re.fullmatch(r"[1-9][0-9]{0,15}", raw_amount) or int(raw_amount) > MAX_AMOUNT:
+            return Response({"detail": "Enter a valid ZEC amount in zatoshis."}, status=400)
+        raw_id = request.headers.get("Idempotency-Key", "")
+        if not re.fullmatch(r"[A-Za-z0-9_.:-]{8,128}", raw_id):
+            return Response({"detail": "A unique Idempotency-Key is required."}, status=400)
+        key = "alias:" + hashlib.sha256(f"{request.user.pk}:{raw_id}".encode()).hexdigest()
+        amount = int(raw_amount)
+        payment, created = PaymentRequest.objects.get_or_create(
+            owner=alias.owner, idempotency_key=key,
+            defaults={
+                "reference": "Wallet alias payment", "amount_zatoshis": amount,
+                "ttl_seconds": 1800,
+            },
+        )
+        if payment.amount_zatoshis != amount:
+            return Response({"detail": "Idempotency key was already used with a different amount."}, status=409)
+        if payment.address is None:
+            address = allocate_address(payment)
+            try:
+                with transaction.atomic():
+                    PaymentRequest.objects.filter(
+                        pk=payment.pk, address__isnull=True,
+                    ).update(
+                        address=address, expires_at=timezone.now() + timedelta(minutes=30),
+                    )
+            except IntegrityError:
+                raise WalletUnavailable() from None
+            payment.refresh_from_db()
+            if payment.address != address:
+                raise WalletUnavailable()
+        if payment.expires_at is None or payment.expires_at <= timezone.now():
+            return Response({"detail": "This payment request has expired. Start a new one."}, status=409)
+        return Response({
+            "recipient_alias": alias.handle,
+            "address": payment.address,
+            "amount_zatoshis": str(payment.amount_zatoshis),
+            "expires_at": payment.expires_at.isoformat(),
+            "currency": "ZEC", "requires_explicit_send_approval": True,
+        }, status=201 if created else 200)
