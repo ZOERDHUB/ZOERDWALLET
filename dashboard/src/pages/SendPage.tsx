@@ -1,6 +1,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { getWalletBalance, sendZec } from "../api/queries";
@@ -123,9 +124,20 @@ function errorMessage(error: unknown): string {
 
 export function SendPage() {
   const refresh = useFinancialRefresh();
+  const [search] = useSearchParams();
 
-  const [recipient, setRecipient] = useState("");
-  const [amount, setAmount] = useState("");
+  const [recipient, setRecipient] = useState(() => search.get("recipient") ?? "");
+  const [amount, setAmount] = useState(() => {
+    const raw = search.get("zats");
+    if (!raw || !INTEGER_AMOUNT_PATTERN.test(raw)) return "";
+    try {
+      const z = BigInt(raw);
+      if (z <= 0n || z > MAX_ZATOSHIS) return "";
+      const whole = z / ZATOSHIS_PER_ZEC;
+      const fractional = (z % ZATOSHIS_PER_ZEC).toString().padStart(8, "0").replace(/0+$/, "");
+      return fractional ? `${whole}.${fractional}` : whole.toString();
+    } catch { return ""; }
+  });
   const [memo, setMemo] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const [result, setResult] = useState<

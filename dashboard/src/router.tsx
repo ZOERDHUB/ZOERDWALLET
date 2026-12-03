@@ -11,6 +11,11 @@ import { PaymentsPage } from "./pages/PaymentsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { AccountAccessPage } from "./pages/AccountAccessPage";
 import { SendPage } from "./pages/SendPage";
+import { RecurringPage } from "./pages/RecurringPage";
+import { AliasTransferPage } from "./pages/AliasTransferPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { CardsPage } from "./pages/CardsPage";
+import { PhraseRecoveryPage } from "./pages/PhraseRecoveryPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { RouteErrorPage } from "./components/RouteErrorPage";
 
@@ -31,6 +36,7 @@ export const appRoutes: RouteObject[] = [
     ],
   },
   { path: "/recover", element: <AccountAccessPage mode="recover" /> },
+  { path: "/recover-phrase", element: <PhraseRecoveryPage /> },
   { path: "/verify-email", element: <AccountAccessPage mode="verify" /> },
   {
     element: <ProtectedRoute />,
@@ -43,8 +49,11 @@ export const appRoutes: RouteObject[] = [
           { path: "/payments/:id", element: <PaymentDetailPage /> },
           { path: "/transactions", element: <TransactionsPage /> },
           { path: "/send", element: <SendPage /> },
+          { path: "/recurring", element: <RecurringPage /> },
+          { path: "/send-alias", element: <AliasTransferPage /> },
           { path: "/api-keys", element: <ApiKeysPage /> },
-          { path: "/recovery-settings", element: <AccountAccessPage mode="settings" /> },
+          { path: "/recovery-settings", element: <SettingsPage /> },
+          { path: "/cards", element: <CardsPage /> },
           { path: "/docs", element: <DocsPage /> },
         ],
       },
