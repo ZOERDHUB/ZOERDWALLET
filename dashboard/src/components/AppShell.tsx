@@ -9,9 +9,10 @@ const navigationItems = [
   { to: "/dashboard", label: "Overview" },
   { to: "/payments", label: "Payments" },
   { to: "/send", label: "Send ZEC" },
+  { to: "/recurring", label: "Aliases & Recurring" },
   { to: "/transactions", label: "Transactions" },
   { to: "/api-keys", label: "API Keys" },
-  { to: "/recovery-settings", label: "Recovery email" },
+  { to: "/recovery-settings", label: "Settings" },
 ];
 
 function useNarrowViewport(): boolean {
