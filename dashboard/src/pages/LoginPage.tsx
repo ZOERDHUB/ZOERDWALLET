@@ -90,7 +90,7 @@ export function LoginPage() {
           <input id="login-key" name="login_key" type="password" autoComplete="off" required
             aria-invalid={keyError ? true : undefined} />
           {keyError ? <p className="field-error">{keyError}</p> : null}
-          <p>Keep your secret safe. Without a verified recovery email, losing it may permanently lock you out.</p>
+          <p>Keep your secret safe. Set up a one-time recovery phrase or verified recovery email in Settings to recover access if you lose it.</p>
 
           {error ? <p role="alert" className="form-error">{error.detail}</p> : null}
           {cooldown > 0 ? <p role="status">Request throttled; retry in {cooldown} seconds.</p> : null}
@@ -98,6 +98,7 @@ export function LoginPage() {
             {pending ? "Signing in…" : "Sign in"}
           </button>
         </form>
+        <p><Link to="/recover-phrase">Recover with account phrase</Link></p>
         <p><Link to="/recover">Lost your login secret?</Link> · <Link to="/migrate">Migrate an existing email account</Link></p>
         <p>
           New to ZOERDWALLET? <Link to="/register">Create an account</Link>
