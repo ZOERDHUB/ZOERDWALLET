@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
+from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Credential, PaymentRequest, SendRequest
 from .provider import InsufficientFunds, WalletUnavailable
@@ -312,6 +313,10 @@ class PaymentAPITests(APITestCase):
         )
 
     def test_register_login_logout(self):
+        with patch.object(ScopedRateThrottle, "THROTTLE_RATES", {**ScopedRateThrottle.THROTTLE_RATES, "auth": "10000/min"}):
+            return self._check_register_login_logout()
+
+    def _check_register_login_logout(self):
         self.client.credentials()
         created = self.client.post("/api/v1/auth/register/", {}, format="json")
         self.assertEqual(created.status_code, 201)
