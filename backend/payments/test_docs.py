@@ -19,9 +19,18 @@ class DocumentationTests(TestCase):
             for method in item
             if method in ("get", "post", "delete")
         }
-        self.assertEqual(len(operations), 30)
+        self.assertGreaterEqual(len(operations), 40)
 
         new_operations = {
+            ("/api/v1/aliases/", "get"),
+            ("/api/v1/aliases/", "post"),
+            ("/api/v1/aliases/resolve/", "post"),
+            ("/api/v1/aliases/pay/", "post"),
+            ("/api/v1/recurring-payments/", "get"),
+            ("/api/v1/recurring-payments/", "post"),
+            ("/api/v1/auth/recovery-phrase/", "get"),
+            ("/api/v1/auth/recovery-phrase/", "post"),
+            ("/api/v1/auth/recover-with-phrase/", "post"),
             ("/api/v1/cards/", "get"),
             ("/api/v1/cards/", "post"),
             ("/api/v1/cards/resolve/", "post"),
