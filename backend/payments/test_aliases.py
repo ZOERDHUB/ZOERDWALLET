@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
+from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Credential, WalletAlias, RecurringPayment
 
@@ -12,6 +13,9 @@ from .models import Credential, WalletAlias, RecurringPayment
 @override_settings(SECURE_SSL_REDIRECT=False)
 class AliasRecurringTests(APITestCase):
     def setUp(self):
+        throttle_patch = patch.object(ScopedRateThrottle, 'THROTTLE_RATES', {**ScopedRateThrottle.THROTTLE_RATES, 'auth': '10000/min'})
+        throttle_patch.start()
+        self.addCleanup(throttle_patch.stop)
         self.a = get_user_model().objects.create_user(username="alice-recurring")
         self.b = get_user_model().objects.create_user(username="bob-recurring")
         _, self.session_a = Credential.issue(self.a, "dashboard", "session")
