@@ -11,7 +11,7 @@ export function SettingsPage() {
   const [phrase, setPhrase] = useState("");
   const [saved, setSaved] = useState(false);
   const [loginSecret, setLoginSecret] = useState("");
-  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoveryEmail, setRecoveryEmailValue] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -40,7 +40,7 @@ export function SettingsPage() {
     try {
       await setRecoveryEmail(recoveryEmail, loginSecret);
       setNotice("Verification link requested. This address is usable for recovery only after verification.");
-      setRecoveryEmail(""); setLoginSecret("");
+      setRecoveryEmailValue(""); setLoginSecret("");
     } catch(e) { setError(e instanceof Error ? e.message : "Unable to send verification."); }
     finally { setPending(false); }
   }
@@ -74,7 +74,7 @@ export function SettingsPage() {
       <p>Email is optional. Recovery access is activated only after verification. Email delivery has not yet been fully live-tested.</p>
       <form className="payment-form" onSubmit={saveEmail}>
         <label htmlFor="settings-email">Recovery email</label>
-        <input id="settings-email" type="email" required value={recoveryEmail} onChange={e => setRecoveryEmail(e.target.value)} />
+        <input id="settings-email" type="email" required value={recoveryEmail} onChange={e => setRecoveryEmailValue(e.target.value)} />
         <label htmlFor="settings-email-secret">Confirm login secret</label>
         <input id="settings-email-secret" type="password" required autoComplete="off" value={loginSecret} onChange={e => setLoginSecret(e.target.value)} />
         <button type="submit" disabled={pending}>Send email verification</button>
