@@ -68,6 +68,31 @@ class AliasRecurringTests(APITestCase):
         self.assertEqual(self.client.put(f"/api/v1/recurring-payments/{pk}/", self.payload(), format="json").status_code, 404)
         self.assertEqual(self.client.delete(f"/api/v1/recurring-payments/{pk}/").status_code, 404)
 
+    def test_alias_payment_allocates_recipient_owned_address_without_send(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + self.session_a)
+        with patch("payments.aliases.allocate_address", return_value="u1testrecipientaddress"), patch("payments.provider.send_zec") as send:
+            result = self.client.post(
+                "/api/v1/aliases/pay/",
+                {"recipient_alias": "bob_wallet", "amount_zatoshis": "100000"},
+                HTTP_IDEMPOTENCY_KEY="alias-payment-test-0001", format="json",
+            )
+            self.assertEqual(result.status_code, 201)
+            self.assertTrue(result.data["requires_explicit_send_approval"])
+            self.assertEqual(result.data["amount_zatoshis"], "100000")
+            from .models import PaymentRequest
+            record = PaymentRequest.objects.get()
+            self.assertEqual(record.owner_id, self.b.pk)
+            self.assertEqual(record.address, "u1testrecipientaddress")
+            self.assertLessEqual((record.expires_at - timezone.now()).total_seconds(), 1800)
+            second = self.client.post(
+                "/api/v1/aliases/pay/",
+                {"recipient_alias": "bob_wallet", "amount_zatoshis": "100000"},
+                HTTP_IDEMPOTENCY_KEY="alias-payment-test-0001", format="json",
+            )
+            self.assertEqual(second.status_code, 200)
+            self.assertEqual(PaymentRequest.objects.count(), 1)
+            send.assert_not_called()
+
     def test_schedule_rejects_invalid_amount_date_alias(self):
         for invalid in [
             {"amount_zatoshis": "0"},
