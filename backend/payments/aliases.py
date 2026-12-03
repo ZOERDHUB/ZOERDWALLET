@@ -90,7 +90,8 @@ class AliasList(APIView):
         if WalletAlias.objects.filter(owner=request.user).count() >= 10:
             return Response({"detail": "Maximum of 10 aliases per account."}, status=409)
         try:
-            item = WalletAlias.objects.create(owner=request.user, handle=handle)
+            with transaction.atomic():
+                item = WalletAlias.objects.create(owner=request.user, handle=handle)
         except IntegrityError:
             return Response({"detail": "Alias unavailable."}, status=409)
         return Response({"id": str(item.id), "handle": item.handle, "created_at": item.created_at.isoformat()}, status=201)
